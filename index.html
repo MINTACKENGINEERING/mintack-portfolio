@@ -96,6 +96,16 @@
     .modal-body { flex: 1; min-height: 0; overflow: auto; background: #1e293b; display: flex; align-items: center; justify-content: center; }
     .modal-body iframe, .modal-body video { width: 100%; height: 100%; border: none; }
     .modal-body img { display: block; flex: 0 0 auto; max-width: 100%; height: auto; object-fit: contain; }
+    .modal-body.pdf-viewer { display: block; padding: 0.75rem; background: #475569; }
+    .pdf-toolbar {
+      position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
+      gap: 0.75rem; padding: 0.5rem; margin-bottom: 0.75rem; background: #fff; border-radius: 8px;
+    }
+    .pdf-toolbar button { padding: 0.35rem 0.7rem; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+    .pdf-toolbar button:disabled { opacity: 0.5; }
+    .pdf-status { min-width: 6rem; text-align: center; font-size: 0.85rem; }
+    .pdf-message { color: #fff; text-align: center; padding: 1rem; }
+    .pdf-canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; background: #fff; }
   </style>
 </head>
 <body>
@@ -127,6 +137,7 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     const files = [
       {
@@ -273,16 +284,133 @@
       });
     }
 
+    let activePdf = null;
+    let activePdfRenderTask = null;
+    let activePdfRenderId = 0;
+    let pdfLoadId = 0;
+    let currentPdfPage = 1;
+
+    function showPdfError(message, error) {
+      const status = modalBody.querySelector(".pdf-message");
+      if (status) {
+        status.hidden = false;
+        status.textContent = message;
+      }
+      if (error) console.error("PDF preview failed:", error);
+    }
+
+    function renderPdfPage() {
+      const renderId = ++activePdfRenderId;
+      if (activePdfRenderTask) activePdfRenderTask.cancel();
+
+      const status = modalBody.querySelector(".pdf-status");
+      const message = modalBody.querySelector(".pdf-message");
+      const canvas = modalBody.querySelector(".pdf-canvas");
+      status.textContent = `Loading page ${currentPdfPage}...`;
+
+      activePdf.getPage(currentPdfPage).then(page => {
+        if (renderId !== activePdfRenderId) return;
+
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.max(0.1, (modalBody.clientWidth - 24) / baseViewport.width);
+        const viewport = page.getViewport({ scale });
+        const outputScale = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(viewport.width * outputScale);
+        canvas.height = Math.floor(viewport.height * outputScale);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+        const context = canvas.getContext("2d");
+        context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
+        activePdfRenderTask = page.render({ canvasContext: context, viewport });
+        return activePdfRenderTask.promise;
+      }).then(() => {
+        if (renderId !== activePdfRenderId) return;
+        status.textContent = `Page ${currentPdfPage} of ${activePdf.numPages}`;
+        modalBody.querySelector(".pdf-previous").disabled = currentPdfPage <= 1;
+        modalBody.querySelector(".pdf-next").disabled = currentPdfPage >= activePdf.numPages;
+        message.hidden = true;
+        activePdfRenderTask = null;
+      }).catch(error => {
+        if (renderId !== activePdfRenderId || error.name === "RenderingCancelledException") return;
+        showPdfError("Unable to render this PDF page. Please try again.", error);
+      });
+    }
+
+    function openPdfPreview(item) {
+      const loadId = ++pdfLoadId;
+      activePdfRenderId++;
+      if (activePdf) {
+        activePdf.destroy().catch(error => console.error("Could not close previous PDF:", error));
+        activePdf = null;
+      }
+      if (activePdfRenderTask) activePdfRenderTask.cancel();
+      activePdfRenderTask = null;
+      modalTitle.textContent = item.title;
+      modalBody.classList.add("pdf-viewer");
+      modalBody.innerHTML = `
+        <div class="pdf-toolbar">
+          <button type="button" class="pdf-previous" disabled>Previous</button>
+          <span class="pdf-status" aria-live="polite">Loading PDF...</span>
+          <button type="button" class="pdf-next" disabled>Next</button>
+        </div>
+        <canvas class="pdf-canvas"></canvas>
+        <p class="pdf-message" role="status" hidden></p>
+      `;
+      modal.classList.add("open");
+
+      currentPdfPage = 1;
+      modalBody.querySelector(".pdf-previous").onclick = () => {
+        if (currentPdfPage > 1) {
+          currentPdfPage--;
+          renderPdfPage();
+        }
+      };
+      modalBody.querySelector(".pdf-next").onclick = () => {
+        if (activePdf && currentPdfPage < activePdf.numPages) {
+          currentPdfPage++;
+          renderPdfPage();
+        }
+      };
+
+      if (!window.pdfjsLib) {
+        showPdfError("The PDF viewer could not load. Check your connection and reload the page.");
+        return;
+      }
+
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const fileUrl = new URL(item.fileUrl, window.location.href).href;
+      window.pdfjsLib.getDocument(fileUrl).promise.then(pdf => {
+        if (loadId !== pdfLoadId) {
+          pdf.destroy().catch(error => console.error("Could not close stale PDF:", error));
+          return;
+        }
+        activePdf = pdf;
+        renderPdfPage();
+      }).catch(error => {
+        if (loadId === pdfLoadId) showPdfError("Unable to load this PDF. Please try again.", error);
+      });
+    }
+
     function openPreview(item) {
       const safeUrl = encodeURI(item.fileUrl);
-      modalTitle.textContent = item.title;
       if (item.category === "pdf") {
-        const fileUrl = new URL(item.fileUrl, window.location.href).href;
-        const viewerUrl = new URL("https://docs.google.com/gview");
-        viewerUrl.searchParams.set("url", fileUrl);
-        window.open(viewerUrl.href, "_blank", "noopener,noreferrer");
+        openPdfPreview(item);
         return;
-      } else if (item.category === "video") {
+      }
+
+      pdfLoadId++;
+      activePdfRenderId++;
+      if (activePdf) {
+        activePdf.destroy().catch(error => console.error("Could not close PDF:", error));
+        activePdf = null;
+      }
+      if (activePdfRenderTask) activePdfRenderTask.cancel();
+      activePdfRenderTask = null;
+      modalTitle.textContent = item.title;
+      modalBody.classList.remove("pdf-viewer");
+      if (item.category === "video") {
         modalBody.innerHTML = `<video src="${safeUrl}" controls autoplay></video>`;
       } else {
         modalBody.innerHTML = `<img src="${safeUrl}" alt="${item.title}" />`;
@@ -292,6 +420,15 @@
 
     document.getElementById("closeModal").onclick = () => {
       modal.classList.remove("open");
+      pdfLoadId++;
+      activePdfRenderId++;
+      if (activePdf) {
+        activePdf.destroy().catch(error => console.error("Could not close PDF:", error));
+        activePdf = null;
+      }
+      if (activePdfRenderTask) activePdfRenderTask.cancel();
+      activePdfRenderTask = null;
+      modalBody.classList.remove("pdf-viewer");
       modalBody.innerHTML = "";
     };
 
