@@ -279,9 +279,9 @@
       if (item.category === "pdf") {
         const fileUrl = new URL(item.fileUrl, window.location.href).href;
         const viewerUrl = new URL("https://docs.google.com/gview");
-        viewerUrl.searchParams.set("embedded", "1");
         viewerUrl.searchParams.set("url", fileUrl);
-        modalBody.innerHTML = `<iframe src="${viewerUrl.href}" title="${item.title}"></iframe>`;
+        window.open(viewerUrl.href, "_blank", "noopener,noreferrer");
+        return;
       } else if (item.category === "video") {
         modalBody.innerHTML = `<video src="${safeUrl}" controls autoplay></video>`;
       } else {
