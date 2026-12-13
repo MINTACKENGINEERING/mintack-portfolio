@@ -105,7 +105,10 @@
     .pdf-toolbar button:disabled { opacity: 0.5; }
     .pdf-status { min-width: 6rem; text-align: center; font-size: 0.85rem; }
     .pdf-message { color: #fff; text-align: center; padding: 1rem; }
-    .pdf-canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; background: #fff; }
+    .pdf-canvas {
+      display: block; max-width: 100%; height: auto; margin: 0 auto; background: #fff;
+      touch-action: pan-y pinch-zoom;
+    }
   </style>
 </head>
 <body>
@@ -299,6 +302,14 @@
       if (error) console.error("PDF preview failed:", error);
     }
 
+    function changePdfPage(amount) {
+      if (!activePdf) return;
+      const nextPage = currentPdfPage + amount;
+      if (nextPage < 1 || nextPage > activePdf.numPages) return;
+      currentPdfPage = nextPage;
+      renderPdfPage();
+    }
+
     function renderPdfPage() {
       const renderId = ++activePdfRenderId;
       if (activePdfRenderTask) activePdfRenderTask.cancel();
@@ -360,18 +371,27 @@
       modal.classList.add("open");
 
       currentPdfPage = 1;
-      modalBody.querySelector(".pdf-previous").onclick = () => {
-        if (currentPdfPage > 1) {
-          currentPdfPage--;
-          renderPdfPage();
-        }
-      };
       modalBody.querySelector(".pdf-next").onclick = () => {
-        if (activePdf && currentPdfPage < activePdf.numPages) {
-          currentPdfPage++;
-          renderPdfPage();
-        }
+        changePdfPage(1);
       };
+      modalBody.querySelector(".pdf-previous").onclick = () => changePdfPage(-1);
+      const canvas = modalBody.querySelector(".pdf-canvas");
+      let swipeStart = null;
+      canvas.addEventListener("pointerdown", event => {
+        if (event.pointerType !== "mouse") swipeStart = { x: event.clientX, y: event.clientY };
+      });
+      canvas.addEventListener("pointerup", event => {
+        if (!swipeStart) return;
+        const deltaX = event.clientX - swipeStart.x;
+        const deltaY = event.clientY - swipeStart.y;
+        swipeStart = null;
+        if (Math.abs(deltaX) >= 48 && Math.abs(deltaX) > Math.abs(deltaY)) {
+          changePdfPage(deltaX < 0 ? 1 : -1);
+        }
+      });
+      canvas.addEventListener("pointercancel", () => {
+        swipeStart = null;
+      });
 
       if (!window.pdfjsLib) {
         showPdfError("The PDF viewer could not load. Check your connection and reload the page.");
