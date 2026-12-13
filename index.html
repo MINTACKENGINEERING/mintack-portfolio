@@ -200,6 +200,15 @@
       }
     ];
 
+    // GitHub Pages project-site base path.
+    const SITE_BASE = "/mintack-portfolio/";
+
+    // Build URLs safely, including spaces, @ symbols, and other special characters.
+    function getAssetUrl(path) {
+      const cleanPath = path.replace(/^\.\//, "");
+      return SITE_BASE + cleanPath.split("/").map(encodeURIComponent).join("/");
+    }
+
     const grid = document.getElementById("catalogueGrid");
     const searchInput = document.getElementById("searchInput");
     const filterBtns = document.querySelectorAll(".filter-btn");
@@ -211,7 +220,7 @@
 
     function makeFallbackSvg(title, category) {
       const badgeText = category === "video" ? "VIDEO" : "PDF";
-      const svg = `<svg xmlns="http://w3.org" width="400" height="240" viewBox="0 0 400 240">
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
         <rect width="400" height="240" fill="#e2e8f0"/>
         <rect x="155" y="45" width="90" height="110" rx="8" fill="#1d4ed8"/>
         <text x="200" y="108" font-family="sans-serif" font-size="22" font-weight="bold" fill="#ffffff" text-anchor="middle">${badgeText}</text>
@@ -231,8 +240,8 @@
       });
 
       filtered.forEach(item => {
-        const safeUrl = encodeURI(item.fileUrl);
-        const safeCover = encodeURI(item.coverUrl);
+        const safeUrl = getAssetUrl(item.fileUrl);
+        const safeCover = getAssetUrl(item.coverUrl);
         const card = document.createElement("div");
         card.className = "card";
 
@@ -273,7 +282,7 @@
     }
 
     function openPreview(item) {
-      const safeUrl = encodeURI(item.fileUrl);
+      const safeUrl = getAssetUrl(item.fileUrl);
       modalTitle.textContent = item.title;
       if (item.category === "pdf") {
         modalBody.innerHTML = `<iframe src="${safeUrl}"></iframe>`;
