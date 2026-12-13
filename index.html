@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mintack Portfolio & Product Catalogue</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #1d4ed8;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding: 2rem 1rem; }
+    .container { max-width: 1140px; margin: 0 auto; }
+    
+    header { text-align: center; margin-bottom: 2rem; }
+    header h1 { font-size: 2rem; font-weight: 800; letter-spacing: 0.02em; margin-bottom: 0.4rem; }
+    header p { color: var(--muted); }
+    
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; margin-bottom: 2rem; }
+    .filter-btn {
+      padding: 0.5rem 1.1rem; border: 1px solid var(--border); background: var(--card-bg);
+      border-radius: 999px; cursor: pointer; font-weight: 600; transition: 0.2s;
+    }
+    .filter-btn.active, .filter-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .search-box {
+      padding: 0.5rem 1rem; border: 1px solid var(--border); border-radius: 999px;
+      min-width: 250px; outline: none;
+    }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.5rem; }
+    .card {
+      background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 10px 20px rgba(0,0,0,0.08); }
+    
+    /* Fast Image-Only Thumbnail Box */
+    .preview-box {
+      width: 100%; height: 220px; background: #f1f5f9; position: relative;
+      display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .preview-box img {
+      width: 100%; height: 100%; object-fit: contain; padding: 0.6rem; display: block;
+    }
+    .preview-box img.video-cover {
+      object-fit: cover; padding: 0;
+    }
+    .play-icon {
+      position: absolute; width: 52px; height: 52px; border-radius: 50%;
+      background: rgba(29, 78, 216, 0.9); color: #fff; font-size: 1.3rem;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3); padding-left: 3px;
+    }
+    .preview-badge {
+      position: absolute; bottom: 8px; right: 8px; z-index: 3;
+      background: rgba(15, 23, 42, 0.78); color: #fff; font-size: 0.7rem;
+      padding: 2px 8px; border-radius: 4px; font-weight: 600;
+    }
+
+    .card-body { padding: 1.25rem; flex: 1; display: flex; flex-direction: column; }
+    .tag {
+      font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--accent); font-weight: 700; margin-bottom: 0.3rem;
+    }
+    .card-title { font-size: 1.02rem; font-weight: 700; margin-bottom: 0.4rem; }
+    .card-desc { font-size: 0.88rem; color: var(--muted); margin-bottom: 1.2rem; flex: 1; }
+    .card-actions { display: flex; gap: 0.5rem; }
+    .btn {
+      flex: 1; text-align: center; padding: 0.55rem; border-radius: 8px; font-size: 0.85rem;
+      font-weight: 600; text-decoration: none; cursor: pointer; border: none;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f1f5f9; }
+
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.88);
+      z-index: 100; padding: 1.5rem; align-items: center; justify-content: center;
+    }
+    .modal.open { display: flex; }
+    .modal-content {
+      background: #fff; width: 100%; max-width: 1000px; height: 90vh; border-radius: 12px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-header {
+      padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .close-btn { background: none; border: none; font-size: 1.6rem; cursor: pointer; color: var(--muted); }
+    .modal-body { flex: 1; background: #1e293b; display: flex; align-items: center; justify-content: center; }
+    .modal-body iframe, .modal-body video { width: 100%; height: 100%; border: none; }
+    .modal-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>MINTACK PORTFOLIO</h1>
+      <p>Product Catalogues, Technical Lists, Terminal Images & Company Profile</p>
+    </header>
+
+    <div class="controls">
+      <button class="filter-btn active" data-filter="all">All Files (10)</button>
+      <button class="filter-btn" data-filter="pdf">PDF Catalogues (7)</button>
+      <button class="filter-btn" data-filter="image">Images (2)</button>
+      <button class="filter-btn" data-filter="video">Video (1)</button>
+      <input type="text" id="searchInput" class="search-box" placeholder="Search Mintack files..." />
+    </div>
+
+    <div class="grid" id="catalogueGrid"></div>
+  </div>
+
+  <div class="modal" id="previewModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <strong id="modalTitle">File Preview</strong>
+        <button class="close-btn" id="closeModal">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const files = [
+      {
+        title: "MT COMPCT PARTS RANGE",
+        category: "pdf",
+        description: "Complete Mintack compact parts range catalogue and specifications.",
+        fileUrl: "./PDFS/MT COMPCT PARTS RANGE.PDF",
+        coverUrl: "./IMAGES/COVER_COMPCT.PNG"
+      },
+      {
+        title: "MT IMPC WO DETAIL @ 18-04-2026",
+        category: "pdf",
+        description: "IMPC work order details and technical documentation (18-04-2026).",
+        fileUrl: "./PDFS/MT IMPC WO DETAIL @ 18-04-2026.PDF",
+        coverUrl: "./IMAGES/COVER_IMPC.PNG"
+      },
+      {
+        title: "MT WIRE PRODUCTS LIST",
+        category: "pdf",
+        description: "Full Mintack wire products directory and part codes.",
+        fileUrl: "./PDFS/MT WIRE PRODUCTS LIST.PDF",
+        coverUrl: "./IMAGES/COVER_WIRE.PNG"
+      },
+      {
+        title: "MT WIRING HARNESS LIST 2W 260925",
+        category: "pdf",
+        description: "Two-wheeler (2W) wiring harness list and specifications.",
+        fileUrl: "./PDFS/MT WIRING HARNESS LIST 2W 260925.PDF",
+        coverUrl: "./IMAGES/COVER_HARNESS.PNG"
+      },
+      {
+        title: "MT_NPC_EV_PRODUCTS @ 19-11-2026",
+        category: "pdf",
+        description: "Electric Vehicle (EV) products catalogue and component range.",
+        fileUrl: "./PDFS/MT_NPC_EV_PRODUCTS @ 19-11-2026.PDF",
+        coverUrl: "./IMAGES/COVER_EV.PNG"
+      },
+      {
+        title: "PRODUCT I CATALOG - 19062025",
+        category: "pdf",
+        description: "Mintack Product I master catalogue (19-06-2025).",
+        fileUrl: "./PDFS/PRODUCT I CATALOG - 19062025.PDF",
+        coverUrl: "./IMAGES/COVER_PRODUCT_I.PNG"
+      },
+      {
+        title: "Terminals Range",
+        category: "pdf",
+        description: "Complete Mintack terminals range and technical specifications.",
+        fileUrl: "./PDFS/Terminals Range.PDF",
+        coverUrl: "./IMAGES/COVER_TERMINALS.PNG"
+      },
+      {
+        title: "NPD 3 WAY TERMINAL",
+        category: "image",
+        description: "High-resolution product image of the NPD 3 Way Terminal.",
+        fileUrl: "./IMAGES/NPD 3 WAY TERMINAL.PNG",
+        coverUrl: "./IMAGES/NPD 3 WAY TERMINAL.PNG"
+      },
+      {
+        title: "NPD P PRO HOLDER TERMINAL",
+        category: "image",
+        description: "High-resolution product image of the NPD P Pro Holder Terminal.",
+        fileUrl: "./IMAGES/NPD P PRO HOLDER TERMINAL.PNG",
+        coverUrl: "./IMAGES/NPD P PRO HOLDER TERMINAL.PNG"
+      },
+      {
+        title: "COMPANY PROFILE MT",
+        category: "video",
+        description: "Mintack official company profile video presentation.",
+        fileUrl: "./VIDEO/COMPANY PROFILE MT.MP4",
+        coverUrl: "./IMAGES/COVER_COMPANY_PROFILE.PNG"
+      }
+    ];
+
+    const grid = document.getElementById("catalogueGrid");
+    const searchInput = document.getElementById("searchInput");
+    const filterBtns = document.querySelectorAll(".filter-btn");
+    const modal = document.getElementById("previewModal");
+    const modalBody = document.getElementById("modalBody");
+    const modalTitle = document.getElementById("modalTitle");
+
+    let currentFilter = "all";
+
+    function makeFallbackSvg(title, category) {
+      const badgeText = category === "video" ? "VIDEO" : "PDF";
+      const svg = `<svg xmlns="http://w3.org" width="400" height="240" viewBox="0 0 400 240">
+        <rect width="400" height="240" fill="#e2e8f0"/>
+        <rect x="155" y="45" width="90" height="110" rx="8" fill="#1d4ed8"/>
+        <text x="200" y="108" font-family="sans-serif" font-size="22" font-weight="bold" fill="#ffffff" text-anchor="middle">${badgeText}</text>
+        <text x="200" y="185" font-family="sans-serif" font-size="13" font-weight="bold" fill="#334155" text-anchor="middle">${title.slice(0, 32)}</text>
+      </svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
+    function renderCards() {
+      const query = searchInput.value.toLowerCase();
+      grid.innerHTML = "";
+
+      const filtered = files.filter(item => {
+        const matchesCat = currentFilter === "all" || item.category === currentFilter;
+        const matchesText = item.title.toLowerCase().includes(query) || item.description.toLowerCase().includes(query);
+        return matchesCat && matchesText;
+      });
+
+      filtered.forEach(item => {
+        const safeUrl = encodeURI(item.fileUrl);
+        const safeCover = encodeURI(item.coverUrl);
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const imgClass = item.category === "video" ? "video-cover" : "";
+        const playOverlay = item.category === "video" ? `<div class="play-icon">&#9658;</div>` : "";
+        const badgeLabel = item.category === "video" ? "MP4 VIDEO" : item.category.toUpperCase();
+
+        card.innerHTML = `
+          <div class="preview-box">
+            <img class="${imgClass}" src="${safeCover}" alt="${item.title}" />
+            ${playOverlay}
+            <span class="preview-badge">${badgeLabel}</span>
+          </div>
+          <div class="card-body">
+            <span class="tag">${item.category.toUpperCase()}</span>
+            <div class="card-title">${item.title}</div>
+            <p class="card-desc">${item.description}</p>
+            <div class="card-actions">
+              <button class="btn btn-primary">${item.category === "video" ? "Play" : "View"}</button>
+              <a class="btn btn-outline" href="${safeUrl}" download>Download</a>
+            </div>
+          </div>
+        `;
+
+        const imgEl = card.querySelector("img");
+        imgEl.onerror = () => {
+          if (imgEl.src.endsWith(".PNG")) {
+            imgEl.src = safeCover.replace(/\.PNG$/i, ".JPG");
+          } else {
+            imgEl.src = makeFallbackSvg(item.title, item.category);
+          }
+        };
+
+        card.querySelector(".preview-box").onclick = () => openPreview(item);
+        card.querySelector(".btn-primary").onclick = () => openPreview(item);
+        grid.appendChild(card);
+      });
+    }
+
+    function openPreview(item) {
+      const safeUrl = encodeURI(item.fileUrl);
+      modalTitle.textContent = item.title;
+      if (item.category === "pdf") {
+        modalBody.innerHTML = `<iframe src="${safeUrl}"></iframe>`;
+      } else if (item.category === "video") {
+        modalBody.innerHTML = `<video src="${safeUrl}" controls autoplay></video>`;
+      } else {
+        modalBody.innerHTML = `<img src="${safeUrl}" alt="${item.title}" />`;
+      }
+      modal.classList.add("open");
+    }
+
+    document.getElementById("closeModal").onclick = () => {
+      modal.classList.remove("open");
+      modalBody.innerHTML = "";
+    };
+
+    filterBtns.forEach(btn => {
+      btn.onclick = () => {
+        filterBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderCards();
+      };
+    });
+
+    searchInput.addEventListener("input", renderCards);
+    renderCards();
+  </script>
+</body>
+</html>
